@@ -26,7 +26,8 @@
   canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
   /* ---- dotykové ovládání (tablet / telefon) ---- */
-  body.touch { gap: 0; overflow: hidden; touch-action: none; }
+  body.touch { gap: 0; overflow: hidden; touch-action: none; position: fixed; inset: 0; overscroll-behavior: none; }
+  html.touch { touch-action: none; overflow: hidden; overscroll-behavior: none; }
   body.touch canvas { width: min(100vw, calc(100vh * 800 / 480)); border-radius: 0; box-shadow: none; }
   @supports (height: 100dvh) { body.touch canvas { width: min(100vw, calc(100dvh * 800 / 480)); } }
   body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -73,7 +74,7 @@
 //  Základní konstanty
 // ============================================================
 // Verze hry – s každým pushem se zvýší (0.0 → 0.1 → 0.2 …), viz CLAUDE.md a bump-version.sh
-const VERSION = '0.6';
+const VERSION = '0.7';
 
 const T = 32;                 // velikost dlaždice
 const VW = 800, VH = 480;     // velikost obrazovky
@@ -2432,7 +2433,7 @@ function frame(now) {
 }
 
 // ---------- dotykové ovládání (tablet) ----------
-function setTouch(v) { if (G.touch === v) return; G.touch = v; document.body.classList.toggle('touch', v); requestAnimationFrame(fitCanvas); }
+function setTouch(v) { if (G.touch === v) return; G.touch = v; document.body.classList.toggle('touch', v); document.documentElement.classList.toggle('touch', v); requestAnimationFrame(fitCanvas); }
 let uiLast = '', canFireLast = -1, flyLast = -1;
 function syncTouchUI() {                                   // přepíná viditelnost dotykových tlačítek podle stavu hry
   const ui = G.shopOpen ? 'shop' : (G.paused && G.state === 'play') ? 'paused' : G.state;
@@ -2466,6 +2467,32 @@ canvas.addEventListener('pointerdown', e => {              // klepnutí/klik na 
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('touchstart', () => setTouch(true), { passive: true });
+
+// ---------- iPad / iPhone: zabránit nechtěnému přiblížení stránky ----------
+// Safari na iOS ignoruje user-scalable=no. Při hraní oběma rukama (dva prsty na tlačítkách) nebo při
+// rychlém dvojím klepnutí (dvojskok) by stránku přiblížilo. Gesta přiblížení proto blokujeme.
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (G.touch || e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => {                // dvojklep = zoom → zrušit (tlačítka hry jedou přes pointer události)
+  const now = Date.now();
+  if (now - lastTouchEnd < 400) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+// pojistka: kdyby se stránka přesto přiblížila, vrátit ji na normální velikost (bez obnovení stránky)
+const vpMeta = document.querySelector('meta[name=viewport]');
+const VP_BASE = vpMeta ? vpMeta.content : '';
+function resetZoom() {
+  if (!vpMeta) return;
+  vpMeta.content = VP_BASE + ', minimum-scale=1, initial-scale=1';
+  setTimeout(() => { vpMeta.content = VP_BASE; window.scrollTo(0, 0); fitCanvas(); }, 60);
+}
+if (window.visualViewport) {
+  const onVV = () => { if (visualViewport.scale > 1.01) resetZoom(); fitCanvas(); };
+  visualViewport.addEventListener('resize', onVV);
+  visualViewport.addEventListener('scroll', () => { if (visualViewport.scale > 1.01) resetZoom(); });
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') G.paused = true; });
 setTouch(!!(window.matchMedia && matchMedia('(pointer: coarse)').matches));
 fitCanvas();

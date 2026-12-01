@@ -14,6 +14,8 @@ https://kopeckymartin88-hash.github.io/Jachymova_hra/
 - Ovládání: šipky/WASD, skok ↑/W/Mezerník (2× = dvojskok), oheň Shift/F/X (s bonusem nebo koupený v obchodě), B obchod, P/Esc pauza, **M zvuky**, **H hudba**; podporován i **gamepad** (`pollGamepad`: A skok, X/B oheň, Start pauza, Y obchod).
 - Plátno se kreslí v rozlišení displeje (`fitCanvas`, `RS` max. 2×); když zařízení nestíhá (< 45 fps), kvalita se sníží. Kresli vždy v logických souřadnicích 800×480.
 - Telefon na výšku ukáže výzvu k otočení (`#rotate`) a hru zapauzuje. Na iOS se zvuk odemyká v `unlockAudio`.
+- iOS Safari ignoruje `user-scalable=no`: přiblížení stránky při hraní oběma rukama / dvojklepu blokují handlery `gesturestart`, `touchmove`, `touchend`;
+  když se stránka přesto přiblíží, `resetZoom()` ji vrátí (hlídá `visualViewport`).
 - Na tabletu/telefonu se zapne dotykové ovládání (HTML tlačítka `#touch` + tlačítka nakreslená na plátně `drawTouchButtons`); klepnutí na plátno = Enter v menu.
 
 ## Levely (21 celkem)
